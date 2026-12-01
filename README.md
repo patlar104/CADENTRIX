@@ -19,16 +19,16 @@ These four stages are native Rust worker steps, not AI agents. No model provider
 
 Use the project working directory and the existing mise environment. No project-specific tool versions override the user's configured tools.
 
-Backend, from /Users/patricklarocque/Documents/ChatGPT/CADENTRIX:
+Backend, from the repository root:
 
 ```sh
-MISE_AUTO_INSTALL=0 /Users/patricklarocque/.local/bin/mise exec -- cargo run --locked --manifest-path /Users/patricklarocque/Documents/ChatGPT/CADENTRIX/backend/Cargo.toml
+cargo run --locked --manifest-path backend/Cargo.toml
 ```
 
-Frontend, from the same directory in a second terminal:
+Frontend, from the repository root in a second terminal:
 
 ```sh
-MISE_AUTO_INSTALL=0 /Users/patricklarocque/.local/bin/mise exec -- npm run dev -- --host 127.0.0.1 --port 4173 --strictPort
+npm run dev -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
 Vite proxies relative /api requests to http://127.0.0.1:4180/. The Rust service also serves the built frontend at that address after a production build.
@@ -51,9 +51,12 @@ The data directory and build/dependency outputs are ignored by Git. The applicat
 Run from the project directory:
 
 ```sh
-MISE_AUTO_INSTALL=0 /Users/patricklarocque/.local/bin/mise exec -- npm run test:client
-MISE_AUTO_INSTALL=0 /Users/patricklarocque/.local/bin/mise exec -- cargo test --locked --manifest-path /Users/patricklarocque/Documents/ChatGPT/CADENTRIX/backend/Cargo.toml
-MISE_AUTO_INSTALL=0 /Users/patricklarocque/.local/bin/mise exec -- npm run build
+npm run test:client
+cargo test --locked --manifest-path backend/Cargo.toml
+cargo fmt --manifest-path backend/Cargo.toml -- --check
+cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+npm run build
+npm run test:sites
 ```
 
 Backend tests cover persistent records and reports, API requests, admission ownership, origin restrictions, workspace binding, scanner exclusions, interrupted-run recovery and failure reporting. Client tests cover committed responses and error handling without automatic mutation retries.

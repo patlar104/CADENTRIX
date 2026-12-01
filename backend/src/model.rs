@@ -1,10 +1,14 @@
-use std::collections::BTreeMap;
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const ROLES: [&str; 4] = ["Planner", "Builder", "Verifier", "Reviewer"];
-pub fn now() -> String { Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true) }
-pub fn id() -> String { uuid::Uuid::new_v4().to_string() }
+pub fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+pub fn id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Stage {
@@ -15,11 +19,32 @@ pub struct Stage {
 }
 pub fn stages() -> Vec<Stage> {
     [
-        ("Validate configured inspection scope", "workspace metadata read · permitted"),
-        ("Inventory project file metadata", "directory metadata read · project scope"),
-        ("Verify inventory consistency", "report validation · permitted"),
-        ("Produce the project report", "report formatting · permitted"),
-    ].iter().enumerate().map(|(i, (work, tools))| Stage { role: ROLES[i].into(), state: "idle".into(), work: (*work).into(), tools: (*tools).into() }).collect()
+        (
+            "Validate configured inspection scope",
+            "workspace metadata read · permitted",
+        ),
+        (
+            "Inventory project file metadata",
+            "directory metadata read · project scope",
+        ),
+        (
+            "Verify inventory consistency",
+            "report validation · permitted",
+        ),
+        (
+            "Produce the project report",
+            "report formatting · permitted",
+        ),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (work, tools))| Stage {
+        role: ROLES[i].into(),
+        state: "idle".into(),
+        work: (*work).into(),
+        tools: (*tools).into(),
+    })
+    .collect()
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Event {
@@ -51,7 +76,14 @@ pub struct Task {
 impl Task {
     pub fn event(&mut self, status: &str, title: &str, detail: &str) {
         self.updated_at = now();
-        self.events.push(Event { id: id(), timestamp: self.updated_at.clone(), status: status.into(), title: title.into(), detail: detail.into(), run_id: self.run_id.clone() });
+        self.events.push(Event {
+            id: id(),
+            timestamp: self.updated_at.clone(),
+            status: status.into(),
+            title: title.into(),
+            detail: detail.into(),
+            run_id: self.run_id.clone(),
+        });
     }
 }
 #[derive(Clone, Debug, Serialize)]
@@ -63,10 +95,21 @@ pub struct TaskSummary {
     pub updated_at: String,
 }
 impl From<Task> for TaskSummary {
-    fn from(task: Task) -> Self { Self { id: task.id, name: task.name, priority: task.priority, status: task.status, updated_at: task.updated_at } }
+    fn from(task: Task) -> Self {
+        Self {
+            id: task.id,
+            name: task.name,
+            priority: task.priority,
+            status: task.status,
+            updated_at: task.updated_at,
+        }
+    }
 }
 #[derive(Clone, Debug)]
-pub struct Run { pub id: String, pub task_id: String }
+pub struct Run {
+    pub id: String,
+    pub task_id: String,
+}
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Report {
     pub workspace_name: String,
