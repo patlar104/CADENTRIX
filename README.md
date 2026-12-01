@@ -36,7 +36,7 @@ Vite proxies relative /api requests to http://127.0.0.1:4180/. The Rust service 
 ## Data and execution scope
 
 - Default database: .cadentrix/state.sqlite3 under the configured project. Keep the associated SQLite WAL files with the live database; do not treat copying only the main file as a live backup.
-- CADENTRIX_WORKSPACE optionally supplies the startup workspace. CADENTRIX_DATA_DIR optionally supplies the data directory. Configure these in the shell before starting the service.
+- CADENTRIX_WORKSPACE optionally supplies the startup workspace. CADENTRIX_DATA_DIR optionally supplies the data directory. CADENTRIX_FRONTEND_DIR optionally supplies the built frontend directory; otherwise the service uses `dist/client` from the launch directory. Configure these in the shell before starting the service.
 - The database stores the original canonical workspace binding and rejects a different workspace. Equivalent dot-segment or symlink aliases are accepted. Existing task databases with no binding fail closed.
 - The native worker reads directory entries and file metadata. It does not read file contents, run project commands, change source files or make external requests.
 - Hidden paths, symlinks, dependency/build directories, backend data and QA captures are excluded. Entry and depth limits produce an explicitly partial inventory; a cooperative time limit stops excessive scanning.

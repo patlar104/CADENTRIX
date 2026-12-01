@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
 import test from "node:test";
+import viteConfig from "../vite.config.mjs";
 import worker from "../worker/index.js";
+
+test("keeps the development frontend on the backend-approved loopback origin", () => {
+  assert.equal(viteConfig.server.host, "127.0.0.1");
+  assert.equal(viteConfig.server.port, 4173);
+  assert.equal(viteConfig.server.strictPort, true);
+});
 
 test("serves existing static assets without a fallback", async () => {
   const calls = [];
@@ -43,7 +50,7 @@ test("falls back to index.html for an unknown app route", async () => {
 
 test("does not turn missing API or write requests into the app shell", async () => {
   for (const request of [
-    new Request("https://example.test/api/missing", { headers: { accept: "application/json" } }),
+    new Request("https://example.test/api/missing", { headers: { accept: "text/html" } }),
     new Request("https://example.test/flow", { method: "POST", headers: { accept: "text/html" } }),
   ]) {
     let calls = 0;

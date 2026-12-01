@@ -1,7 +1,7 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
 root = Path(__file__).resolve().parent
-source = Image.open('/Users/patricklarocque/.codex/generated_images/01a1e59c-a4be-7461-b743-6ba0e7d17d84/exec-7026ad8d-69e3-4ae5-97b3-5737de42ce73.png').convert('RGB')
+source = Image.open(root / 'design-reference.png').convert('RGB')
 source = source.resize((1440,1024),Image.Resampling.LANCZOS)
 source.save(root/'source-normalized.jpg',quality=95)
 for suffix in ['initial','final']:

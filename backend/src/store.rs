@@ -12,6 +12,7 @@ use std::{
 struct Inner {
     connection: Mutex<Connection>,
     workspace: PathBuf,
+    data_dir: PathBuf,
     _lock: File,
 }
 #[derive(Clone)]
@@ -43,9 +44,25 @@ impl Store {
                 "Configured workspace must be a directory.",
             ));
         }
-        if let Some(parent) = database.parent() {
-            std::fs::create_dir_all(parent).map_err(AppError::internal)?;
-        }
+        let database_parent = database
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        std::fs::create_dir_all(database_parent).map_err(AppError::internal)?;
+        let database = if database.exists() {
+            database.canonicalize().map_err(AppError::internal)?
+        } else {
+            database_parent
+                .canonicalize()
+                .map_err(AppError::internal)?
+                .join(database.file_name().ok_or_else(|| {
+                    AppError::bad_request("Configured database path needs a file name.")
+                })?)
+        };
+        let data_dir = database
+            .parent()
+            .ok_or_else(|| AppError::internal("Database path has no parent"))?
+            .to_path_buf();
         let lock = OpenOptions::new()
             .read(true)
             .write(true)
@@ -56,7 +73,7 @@ impl Store {
         lock.try_lock_exclusive().map_err(|_| {
             AppError::conflict("Another CADENTRIX process already owns this database.")
         })?;
-        let mut connection = Connection::open(database)?;
+        let mut connection = Connection::open(&database)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "FULL")?;
@@ -110,6 +127,7 @@ impl Store {
         let store = Self(Arc::new(Inner {
             connection: Mutex::new(connection),
             workspace,
+            data_dir,
             _lock: lock,
         }));
         store.recover_interrupted()?;
@@ -123,6 +141,9 @@ impl Store {
     }
     pub fn workspace(&self) -> &Path {
         &self.0.workspace
+    }
+    pub fn data_dir(&self) -> &Path {
+        &self.0.data_dir
     }
     pub fn workspace_name(&self) -> String {
         self.workspace()
@@ -190,11 +211,22 @@ impl Store {
     }
     pub fn list_tasks(&self) -> Result<Vec<TaskSummary>> {
         let connection = self.connection()?;
-        let mut query =
-            connection.prepare("SELECT state FROM tasks ORDER BY created_at DESC, rowid DESC")?;
-        let rows = query.query_map([], |row| row.get::<_, String>(0))?;
-        rows.map(|row| Ok(serde_json::from_str::<Task>(&row?)?.into()))
-            .collect()
+        let mut query = connection.prepare(
+            "SELECT json_extract(state, '$.id'), json_extract(state, '$.name'), \
+                    json_extract(state, '$.priority'), json_extract(state, '$.status'), \
+                    json_extract(state, '$.updated_at') \
+             FROM tasks ORDER BY created_at DESC, rowid DESC",
+        )?;
+        let rows = query.query_map([], |row| {
+            Ok(TaskSummary {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                priority: row.get(2)?,
+                status: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        })?;
+        rows.map(|row| Ok(row?)).collect()
     }
     pub fn active_runs(&self) -> Result<i64> {
         Ok(self.connection()?.query_row(
@@ -204,6 +236,9 @@ impl Store {
         )?)
     }
     pub fn begin_run(&self, task_id: &str) -> Result<Run> {
+        self.begin_run_with_task(task_id).map(|(run, _)| run)
+    }
+    pub fn begin_run_with_task(&self, task_id: &str) -> Result<(Run, Task)> {
         let mut connection = self.connection()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut task = task_from(&transaction, task_id)?;
@@ -244,7 +279,7 @@ impl Store {
         )?;
         save(&transaction, &mut task)?;
         transaction.commit()?;
-        Ok(run)
+        Ok((run, task))
     }
     pub fn finish_stage(
         &self,

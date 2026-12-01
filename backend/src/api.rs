@@ -141,29 +141,30 @@ async fn start_run(
     Path(id): Path<String>,
 ) -> Result<impl IntoResponse> {
     let admission_store = store.clone();
-    let (run, task) = blocking(move || {
-        let run = admission_store.begin_run(&id)?;
-        let task = admission_store.get_task(&id)?;
-        Ok((run, task))
+    let runtime = tokio::runtime::Handle::current();
+    let task = blocking(move || {
+        let (run, task) = admission_store.begin_run_with_task(&id)?;
+        runtime.spawn_blocking(move || run_worker(store, run));
+        Ok(task)
     })
     .await?;
-    tokio::task::spawn_blocking(move || {
-        let result =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute_run(&store, &run)));
-        match result {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => eprintln!("inspection failed: {error}"),
-            Err(_) => {
-                if let Err(error) = store.fail_run(
-                    &run,
-                    "The native worker stopped unexpectedly. An explicit retry is required.",
-                ) {
-                    eprintln!("worker failure could not be recorded: {error}");
-                }
+    Ok((StatusCode::ACCEPTED, Json(task)))
+}
+fn run_worker(store: Store, run: crate::Run) {
+    let result =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute_run(&store, &run)));
+    match result {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => eprintln!("inspection failed: {error}"),
+        Err(_) => {
+            if let Err(error) = store.fail_run(
+                &run,
+                "The native worker stopped unexpectedly. An explicit retry is required.",
+            ) {
+                eprintln!("worker failure could not be recorded: {error}");
             }
         }
-    });
-    Ok((StatusCode::ACCEPTED, Json(task)))
+    }
 }
 async fn report(State(store): State<Store>, Path(id): Path<String>) -> Result<Response<Body>> {
     blocking(move || {

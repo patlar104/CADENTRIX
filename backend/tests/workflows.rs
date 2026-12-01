@@ -99,6 +99,45 @@ fn second_process_cannot_open_live_database() {
     assert!(Store::open(&directory.path().join("db.sqlite3"), store.workspace()).is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn symlinked_database_alias_cannot_bypass_process_lock() {
+    let (directory, store) = fixture();
+    let database = directory.path().join("db.sqlite3");
+    let alias = directory.path().join("database-alias.sqlite3");
+    std::os::unix::fs::symlink(&database, &alias).unwrap();
+
+    let error = match Store::open(&alias, store.workspace()) {
+        Ok(_) => panic!("aliases share one database"),
+        Err(error) => error,
+    };
+    assert_eq!(error.code, "conflict");
+}
+
+#[test]
+fn custom_database_directory_is_excluded_from_inspection() {
+    let directory = tempfile::tempdir().unwrap();
+    let workspace = directory.path().join("project");
+    fs::create_dir(&workspace).unwrap();
+    fs::write(workspace.join("package.json"), "{}").unwrap();
+    fs::write(workspace.join("README.md"), "Project").unwrap();
+    let data = workspace.join("runtime-state");
+    let store = Store::open(&data.join("state.sqlite3"), &workspace).unwrap();
+    let id = store
+        .create_task("Inspect custom data", "Inspect", "Standard")
+        .unwrap();
+    execute_run(&store, &store.begin_run(&id).unwrap()).unwrap();
+
+    let report = store.get_task(&id).unwrap().report.unwrap();
+    assert_eq!(report.file_count, 2);
+    assert!(
+        report
+            .sample_files
+            .iter()
+            .all(|path| !path.starts_with("runtime-state/"))
+    );
+}
+
 #[test]
 fn database_cannot_be_rebound_to_another_workspace() {
     let (directory, store) = fixture();
@@ -356,6 +395,21 @@ fn scanner_excludes_hidden_dependencies_outputs_and_symlinks() {
     assert_eq!(report.file_count, 2);
     assert_eq!(report.sample_files, ["package.json", "src/main.rs"]);
     assert!(!report.partial);
+}
+
+#[test]
+fn task_summaries_preserve_metadata_without_loading_reports() {
+    let (_directory, store) = fixture();
+    let id = store
+        .create_task("Summary task", "Inspect", "Urgent")
+        .unwrap();
+
+    let summary = &store.list_tasks().unwrap()[0];
+    assert_eq!(summary.id, id);
+    assert_eq!(summary.name, "Summary task");
+    assert_eq!(summary.priority, "Urgent");
+    assert_eq!(summary.status, "ready");
+    assert!(chrono::DateTime::parse_from_rfc3339(&summary.updated_at).is_ok());
 }
 
 #[test]

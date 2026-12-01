@@ -8,9 +8,10 @@ Validation performed on `feat/backend-integration` against merge base
 - `npm ci --ignore-scripts --no-audit --no-fund`: passed; restored 67 locked packages.
 - `npm run test:client`: passed; 4 client API tests.
 - `npm run build`: passed; produced `dist/client/index.html`.
-- `npm run test:sites`: passed; 4 worker/package tests and all required Sites artifacts.
-- `cargo test --locked --manifest-path backend/Cargo.toml`: passed; 20 tests
-  (3 API, 1 persistence, 16 workflow).
+- `npm run test:sites`: passed; 5 worker/config/package tests and all required
+  Sites artifacts.
+- `cargo test --locked --manifest-path backend/Cargo.toml`: passed; 23 tests
+  (3 API, 1 persistence, 19 workflow).
 - `cargo fmt --manifest-path backend/Cargo.toml -- --check`: passed after
   formatting the committed Rust sources.
 - `cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D
@@ -23,6 +24,12 @@ The review covered backend persistence and workspace binding, atomic run
 admission, interrupted-run recovery, scanner limits and exclusions, native
 worker lifecycle and failure handling, local request controls, report delivery,
 client polling and mutation error handling, and Sites packaging.
+
+The review follow-up also covered cancellation-safe worker dispatch, Vite
+loopback exposure and origin configuration, bounded unsorted directory
+traversal, custom data-directory exclusion, canonical database lock aliases,
+summary query payloads, pending task-selection races, frontend separation from
+the inspected workspace, API-preserving Sites fallback, and portable QA assets.
 
 ## Browser smoke
 

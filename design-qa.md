@@ -2,6 +2,11 @@
 
 final result: passed
 
+> Historical note: this document and the linked captures describe the earlier
+> simulated frontend prototype. The current application uses real Rust/SQLite
+> task, activity, and report state as described in the README and backend
+> design document.
+
 ## Comparison target and evidence
 
 - Source visual truth: `qa/design-reference.png`, copied unchanged from the second displayed generated concept (`exec-7026ad8d-69e3-4ae5-97b3-5737de42ce73.png`).
@@ -40,7 +45,7 @@ Evidence: `qa/desktop-initial.jpg`, `qa/comparison-initial.jpg`, `qa/detail-comp
 
 Recaptured the same task and selected agent at 1440 × 1024 with scroll at top. Reviewed `qa/comparison-final.jpg` and `qa/detail-comparison-final.jpg` together with the source. The earlier spacing and icon differences are resolved to non-blocking optical differences. Browser inspection independently confirmed the corrected `Verifier: Admission held` accessible label. No further visual fixes were required after this pass.
 
-## Primary interaction checks
+## Historical simulated-prototype interaction checks
 
 - Switching sample tasks updates objective, graph states, selected agent, permissions, ARC context, and activity.
 - Clicking an agent in the graph changes its selected detail panel.
@@ -54,9 +59,12 @@ Recaptured the same task and selected agent at 1440 × 1024 with scroll at top. 
 - Final browser console check returned no warnings or errors.
 - Final production build completed successfully through Vite and the preserved Sites preparation script.
 
-## Open questions and limits
+## Historical prototype limits
 
-- This is a frontend prototype. Data resets on reload; there is no backend, host telemetry, external integration, real agent execution or production policy engine.
+- These observations applied to the frontend prototype before backend
+  integration. Current persistence and execution behavior is validated in
+  `docs/testing/`; there is still no host telemetry, external model integration,
+  or production policy engine.
 - The role sequence, capacities and sample tasks are illustrative. Broader platform requirements remain separate from ARC subsystem decisions.
 - Browser checks cover the named desktop, tablet and phone viewports. Cross-browser, screen-reader and production integration testing remain future work.
 

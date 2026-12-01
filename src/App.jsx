@@ -346,7 +346,7 @@ export function App() {
             <select
               aria-label="Select task"
               value={activeId || ""}
-              disabled={!tasks.length}
+              disabled={!tasks.length || pending}
               onChange={(event) => {
                 setActionError("");
                 selectTask(event.target.value);
